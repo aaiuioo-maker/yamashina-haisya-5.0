@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>山科支部 配車管理ツール</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    
+    <style>
+        :root { --main-blue: #7fbfff; --bg-gray: #f8f9fa; --accent-pink: #ffb7c5; --danger-red: #ff5555; }
+        
+        * { -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif; 
+            background: var(--bg-gray); 
+            margin: 0; 
+            padding-bottom: 80px; 
+            color: #000; 
+            font-size: 0.85rem; 
+        }
+        
+        .step-container { display: none; padding: 10px; }
+        .active { display: block; }
+        h1 { font-size: 1.1rem; color: #000; text-align: center; border-bottom: 2px dashed var(--main-blue); padding-bottom: 5px; margin-bottom: 10px; }
+        .card { background: white; border-radius: 10px; padding: 10px; margin-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        
+        label { font-weight: bold; font-size: 0.8rem; color: #000; margin: 8px 0 4px; display: block; }
+
+        .input-item {
+            display: flex; align-items: center; width: 100%; height: 44px; padding: 0 12px; 
+            border: 2px solid #eef; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; 
+            background: #fff; color: #000; margin-bottom: 8px; line-height: 1.5; 
+            appearance: none; -webkit-appearance: none;
+        }
+        
+        input[type="date"].input-item { padding-top: 2px; }
+        
+        select.input-item {
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%237fbfff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+        }
+
+        #historyArea { padding: 8px; background: #eef; border: 1.5px solid var(--main-blue); }
+        #historySelect { height: 35px; flex: 2; margin-bottom: 0; }
+
+        .del-x { 
+            background: var(--danger-red); color: white; padding: 4px 12px; border-radius: 6px; 
+            font-size: 0.75rem; font-weight: bold; cursor: pointer; border: none; height: 35px; 
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .group-header { 
+            background: var(--main-blue); color: white; padding: 8px 15px; border-radius: 8px; 
+            font-size: 0.9rem; font-weight: bold; margin: 10px 0 4px; cursor: pointer; 
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: transform 0.1s;
+        }
+        .group-header:active { transform: scale(0.98); }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } 
+        
+        .check-item { 
+            background: #fff; border: 1px solid #dee; padding: 2px 4px; border-radius: 6px; 
+            display: flex; align-items: center; font-size: 0.8rem; min-height: 28px;
+            cursor: pointer;
+        }
+        .check-item input { margin-right: 4px; transform: scale(0.85); }
+
+        .nav-btns { display: flex; gap: 6px; margin-top: 15px; margin-bottom: 15px; }
+        button { flex: 1; padding: 10px; border-radius: 20px; border: none; font-size: 0.9rem; font-weight: bold; cursor: pointer; touch-action: manipulation; }
+        .next-btn { background: var(--main-blue); color: white; }
+        .prev-btn { background: #ccc; color: white; }
+        .save-btn { background: var(--accent-pink); color: white; }
+
+        .home-btn {
+            display: flex; align-items: center; justify-content: center; width: 100%; height: 75px; 
+            margin-bottom: 15px; font-size: 1.1rem; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .home-btn:active { transform: scale(0.98); box-shadow: 0 2px 3px rgba(0,0,0,0.1); }
+        .home-btn-primary { background: var(--main-blue); color: white; }
+        .home-btn-secondary { background: #4cd964; color: white; }
+        .home-btn-tertiary { background: #6c757d; color: white; }
+
+        .sticky-header { position: sticky; top: 0; z-index: 100; background: var(--bg-gray); padding: 5px; border-bottom: 1px solid #ddd; }
+        .unassigned { background: #fff; border: 2px dashed #ccd; padding: 8px; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 4px; }
+        .selectable-member { background: #eee; padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; border: 1px solid transparent; line-height: 1.8; display: flex; align-items: center; cursor: pointer; }
+        .selected-for-move { background-color: #ffff00 !important; color: #000 !important; font-weight: bold; border: 1.5px solid #ffcc00; }
+
+        .car-area { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        
+        .car-card { background: #fff; border: 1.5px solid #000 !important; border-radius: 10px; min-height: 60px; overflow: hidden; padding: 0; cursor: pointer; }
+        .car-name { font-weight: bold; color: #000; border-bottom: 1.5px solid #000 !important; font-size: 0.85rem; padding: 6px 8px; margin: 0; display: flex; align-items: center; justify-content: space-between; }
+        
+        .car-member { 
+            font-size: 0.8rem; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; 
+            background: rgba(255,255,255,0.7); border: 1px solid #e1e4e8; padding: 2px 4px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .drag-handle { 
+            padding: 0 10px; cursor: grab; color: #999; font-size: 1.2rem; font-weight: bold; 
+            user-select: none; touch-action: none; display: flex; align-items: center;
+        }
+        .drag-handle:active { cursor: grabbing; color: #007aff; }
+
+        .remove-x { color: var(--danger-red); font-weight: bold; padding: 0 6px; font-size: 1.2rem; cursor: pointer; display:flex; align-items:center; height:100%; }
+
+        #finalWrap { background: white; overflow-x: auto; position: relative; }
+        #finalView { display: inline-flex; flex-direction: column; gap: 15px; align-items: flex-start; padding: 30px 40px; background: #ffffff; box-sizing: border-box; min-width: max-content; }
+        
+        .days-row { display: flex; flex-direction: row; gap: 15px; justify-content: flex-start; align-items: stretch; }
+        .day-container { border: 1.5px solid #333; padding: 10px; border-radius: 10px; background: #fff; min-width: 400px; flex-shrink: 0; display: flex; flex-direction: column; }
+        .result-title { text-align: center; font-size: 0.9rem; font-weight: bold; margin-bottom: 10px; background: #f0f0f0; padding: 4px; border-radius: 5px; }
+        .result-grid { display: grid; gap: 8px; flex-grow: 1; align-content: start; }
+        
+        .result-car { border: 1.5px solid #000 !important; border-radius: 8px; background: #fff !important; position: relative; overflow: hidden; padding: 0; }
+        .result-car-header { font-weight: bold; color: #000 !important; border-bottom: 1.5px solid #000 !important; background: #fff !important; display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; margin: 0; }
+        .result-member-list { background: #fff !important; }
+        
+        .member-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #eee; padding: 3px 0; }
+        .member-row:last-child { border-bottom: none; }
+        .member-name-text { padding: 0 4px; color: #000; transition: background 0.2s; font-size: 0.8rem; line-height: 1.3; display: flex; align-items: center; }
+        
+        .hl-kakari { background: #ffb7c5; border-radius: 0; }
+        .member-checks { font-size: 0.7rem; display: flex; gap: 4px; flex-shrink: 0; }
+        .member-checks label { display: flex; align-items: center; margin: 0; color: #000; font-weight: normal; cursor: pointer; font-size: 0.7rem; }
+        .member-checks input { margin: 0 2px 0 0; transform: scale(0.85); }
+        
+        .role-badge { display: inline-block; min-width: 1.2em; padding: 1px 3px; text-align: center; border-radius: 4px; margin-right: 2px; font-size: 0.65rem; font-weight: bold; color: #000; border: 1px solid rgba(0,0,0,0.1); }
+        .role-L { background-color: #ffe066; } .role-P { background-color: #8ce99a; } .role-M { background-color: #74c0fc; } .role-kai { background-color: #eebefa; } .role-mei { background-color: #ffc9c9; } .role-mi { background-color: #9e9e9e; color: white; border: none; } .role-other { background-color: #e9ecef; }
+        .text-icon-sara { display: inline-block; width: 1.2em; height: 1.2em; background-color: #a0ffff; vertical-align: middle; border: 1px solid #7ce6e6; box-sizing: border-box; }
+
+        /* 🚨【修正】メモ欄の拡張（入力しやすく・画像作成時も青枠＆自動拡張） */
+        .memo-textarea { 
+            width: 100%; max-width: 350px; height: 100px; /* 高さを100pxに拡張 */
+            border: 2px solid var(--main-blue); border-radius: 8px; padding: 8px; 
+            font-family: inherit; font-size: 0.8rem; box-sizing: border-box; 
+            resize: vertical; /* 縦に伸ばせるように変更 */
+            overflow-y: auto; background: #fff; color: #000; display: block; 
+        }
+        .memo-textarea::placeholder { color: #aaa; }
+        .memo-text-display { 
+            display: none; width: 100%; max-width: 350px; min-height: 100px; /* 画像作成時も同じ大きさをキープ */
+            padding: 8px; font-size: 0.8rem; color: #000; white-space: pre-wrap; word-wrap: break-word; 
+            background: #fff; border: 2px solid var(--main-blue); /* 青い枠線を復活 */
+            border-radius: 8px; box-sizing: border-box; 
+        }
+
+        .result-memo { border-top: 1px dashed #aaa; padding-top: 5px; font-size: 0.8rem; color: #d33; font-weight: bold; }
+        
+        .result-total { margin-top: auto; text-align: right; font-weight: bold; font-size: 0.85rem; color: #000; border-top: 1px solid #eee; padding-top: 8px; }
+        .grand-total { width: 100%; text-align: center; font-weight: bold; color: #000; background: #fff; border: 1px solid #333; padding: 8px 10px; border-radius: 8px; box-sizing: border-box; margin-top: 5px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; font-size: 0.75rem; line-height: 1.4; }
+
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; flex-direction: column; align-items: center; justify-content: center; }
+        .modal-card { background: white; padding: 20px; border-radius: 15px; width: 85%; max-width: 320px; text-align: center; }
+        .history-selector-box { background: #eef; padding: 8px; border-radius: 8px; margin-bottom: 10px; border: 1.5px solid var(--main-blue); }
+        .history-list-mini { display: grid; grid-template-columns: 1fr; gap: 4px; max-height: 180px; overflow-y: auto; margin-top: 8px; }
+        
+        .master-list-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; border-bottom: 1px solid #ddd; font-size: 0.85rem; }
+        .master-list-item:last-child { border-bottom: none; }
+        .driver-group-badge { font-size: 0.7rem; color: #666; font-weight: normal; margin-left: 4px; background: rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.1); padding: 1px 4px; border-radius: 4px; }
+
+        /* 選択画面・設定画面のリスト用色分け */
+        .check-item.car-group-ri, .master-list-item.car-group-ri { background-color: #ffebee !important; border-color: #ffcdd2 !important; }
+        .check-item.car-group-ichimura, .master-list-item.car-group-ichimura { background-color: #e1f5fe !important; border-color: #81d4fa !important; }
+        .check-item.car-group-matsuda, .master-list-item.car-group-matsuda { background-color: #fffde7 !important; border-color: #fff59d !important; }
+        .check-item.car-group-hirayama, .master-list-item.car-group-hirayama { background-color: #e8f5e9 !important; border-color: #a5d6a7 !important; }
+        .check-item.car-group-tashibu, .master-list-item.car-group-tashibu { background-color: #f3e5f5 !important; border-color: #ce93d8 !important; }
+        
+        .group-header.car-group-ri { background-color: #ef9a9a !important; color: #000 !important; }
+        .group-header.car-group-ichimura { background-color: #81d4fa !important; color: #000 !important; }
+        .group-header.car-group-matsuda { background-color: #fff59d !important; color: #000 !important; }
+        .group-header.car-group-hirayama { background-color: #a5d6a7 !important; color: #000 !important; }
+        .group-header.car-group-tashibu { background-color: #ce93d8 !important; color: #000 !important; }
+        
+        /* 振り分け画面（操作中）の車カードのタイトル帯の色分け */
+        .car-card.car-group-ri .car-name { background-color: #ffcdd2 !important; color: #000 !important; }
+        .car-card.car-group-ichimura .car-name { background-color: #81d4fa !important; color: #000 !important; }
+        .car-card.car-group-matsuda .car-name { background-color: #fff59d !important; color: #000 !important; }
+        .car-card.car-group-hirayama .car-name { background-color: #a5d6a7 !important; color: #000 !important; }
+        .car-card.car-group-tashibu .car-name { background-color: #ce93d8 !important; color: #000 !important; }
+
+        /* 完成した配車表のタイトル帯（薄い色） */
+        .result-car.car-group-ri .result-car-header { background-color: #ffebee !important; }
+        .result-car.car-group-ichimura .result-car-header { background-color: #e1f5fe !important; }
+        .result-car.car-group-matsuda .result-car-header { background-color: #fffde7 !important; }
+        .result-car.car-group-hirayama .result-car-header { background-color: #e8f5e9 !important; }
+        .result-car.car-group-tashibu .result-car-header { background-color: #f3e5f5 !important; }
+
+        .export-mode .driver-group-text { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="imageModal" class="modal-overlay">
+    <p style="color:white; margin-bottom:10px; font-size:0.9rem; font-weight:bold;">画像を長押しして保存</p>
+    <img id="previewImg" src="" style="max-width: 95%; max-height: 75%; border: 3px solid white;">
+    <button class="prev-btn" onclick="closeModal('imageModal')" style="margin-top:15px; width: 100px; flex: none; padding: 8px;">とじる</button>
+</div>
+
+<div id="loadingModal" class="modal-overlay" style="z-index: 3000;">
+    <div class="modal-card" style="padding: 15px; width: auto; max-width: 80%;">
+        <p style="margin: 0; font-weight: bold; font-size: 0.9rem;">⏳ 画像を作成しています...<br><span style="font-size:0.75rem; font-weight:normal; color:#666;">（少々お待ちください）</span></p>
+    </div>
+</div>
+
+<div id="deleteConfirmModal" class="modal-overlay">
+    <div class="modal-card">
+        <h2 style="font-size:1rem; color:var(--danger-red); margin-top:0;">⚠️ 削除の確認</h2>
+        <p id="deleteMsg" style="margin: 10px 0; font-size: 0.9rem;">消してもいいですか？</p>
+        <div style="display:flex; gap:10px;">
+            <button class="prev-btn" onclick="closeModal('deleteConfirmModal')" style="padding:8px;">やめる</button>
+            <button id="realDeleteBtn" style="background:var(--danger-red); color:white; border-radius:20px; padding:8px;">削除を実行</button>
+        </div>
+    </div>
+</div>
+
+<div id="masterDeleteModal" class="modal-overlay">
+    <div class="modal-card">
+        <h2 style="font-size:1rem; color:var(--danger-red); margin-top:0;">名簿からの削除</h2>
+        <p id="masterDeleteMsg" style="margin: 10px 0; font-size: 0.9rem;"></p>
+        <div style="display:flex; gap:10px;">
+            <button class="prev-btn" onclick="closeModal('masterDeleteModal')" style="padding:8px;">キャンセル</button>
+            <button id="realMasterDeleteBtn" style="background:var(--danger-red); color:white; border-radius:20px; padding:8px;">削除</button>
+        </div>
+    </div>
+</div>
+
+<div id="step0" class="step-container active">
+    <div style="text-align: center; margin-top: 30px; margin-bottom: 40px;">
+        <h1 style="border:none; font-size: 1.4rem; color: var(--main-blue); margin-bottom: 5px;">🚗 山科支部</h1>
+        <h1 style="border:none; font-size: 1.8rem; color: #000; margin-top: 0;">配車管理アプリ</h1>
+    </div>
+
+    <div style="padding: 0 10px;">
+        <button class="home-btn home-btn-primary" onclick="goStep(1)">📝 新しく配車表を作成・修正</button>
+        <button class="home-btn home-btn-secondary" onclick="goStep(5)">📊 保存済みの配車表を見る</button>
+        <button class="home-btn home-btn-tertiary" onclick="goStep(6); renderMasterSettings();">⚙️ 名簿・車を管理する</button>
+    </div>
+</div>
+
+<div id="step1" class="step-container">
+    <h1>🗓 新しく作る（設定）</h1>
+    <div id="historyArea" class="card" style="display:none;">
+        <label>過去のデータを呼び出して続きを作る</label>
+        <div style="display:flex; gap:5px; align-items:center;">
+            <select id="historySelect" class="input-item"></select>
+            <button onclick="loadData()" class="next-btn" style="padding:4px; height:35px; flex:1; font-size:0.75rem; border-radius:8px;">よみこむ</button>
+            <button onclick="openDeleteModal('historySelect')" class="del-x">消す</button>
+        </div>
+    </div>
+    <div class="card">
+        <label>日付</label>
+        <input type="date" id="eventDate" class="input-item">
+        <label>祭典名</label>
+        <select id="eventName" class="input-item">
+            <option value="" selected></option>
+            <option value="MC">MC</option>
+            <option value="新年祭">新年祭</option>
+            <option value="立春祭">立春祭</option>
+            <option value="降誕祭">降誕祭</option>
+            <option value="地上天国祭・Ufes">地上天国祭・Ufes</option>
+            <option value="平和祈願祭">平和祈願祭</option>
+            <option value="感謝祭">感謝祭</option>
+            <option value="御生誕祭X’mas">御生誕祭X’mas</option>
+            <option value="祈願祭">祈願祭</option>
+            <option value="建设祈願祭">建設祈願祭</option>
+            <option value="その他">その他</option>
+            <option value="地上天国祭">地上天国祭</option>
+        </select>
+    </div>
+    <div class="nav-btns">
+        <button class="save-btn" onclick="saveCurrentState(true)">💾 保存</button>
+        <button class="next-btn" onclick="goStep(2)">参拝者選択へ →</button>
+    </div>
+    <button class="prev-btn" style="width:100%; margin-top:15px; padding:12px;" onclick="goStep(0)">🏠 ホームへ戻る</button>
+</div>
+
+<div id="step2" class="step-container">
+    <h1>👥 参拝者選択</h1>
+    <div class="nav-btns">
+        <button class="prev-btn" onclick="goStep(1)">← もどる</button>
+        <button class="save-btn" onclick="saveCurrentState(true)">💾 保存</button>
+        <button class="next-btn" onclick="goStep(3)">配車選択へ →</button>
+    </div>
+    <div id="attendeeGrid"></div>
+    <div class="nav-btns">
+        <button class="prev-btn" onclick="goStep(1)">← もどる</button>
+        <button class="save-btn" onclick="saveCurrentState(true)">💾 保存</button>
+        <button class="next-btn" onclick="goStep(3)">配車選択へ →</button>
+    </div>
+</div>
+
+<div id="step3" class="step-container">
+    <h1>🚗 配車選択</h1>
+    <div class="nav-btns">
+        <button class="prev-btn" onclick="goStep(2)">← もどる</button>
+        <button class="save-btn" onclick="saveCurrentState(true)">💾 保存</button>
+        <button class="next-btn" onclick="prepareAssignment()">振り分け設定へ →</button>
+    </div>
+    <div class="grid" id="driverGrid"></div>
+    <div class="nav-btns">
+        <button class="prev-btn" onclick="goStep(2)">← もどる</button>
+        <button class="save-btn" onclick="saveCurrentState(true)">💾 保存</button>
+        <button class="next-btn" onclick="prepareAssignment()">振り分け設定へ →</button>
+    </div>
+</div>
+
+<div id="step4" class="step-container" style="padding:0;">
+    <div class="sticky-header">
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px dashed var(--main-blue); padding-bottom: 5px; margin-bottom: 5px;">
+            <button onclick="autoAssign()" style="background: #ff9500; color: white; margin: 0; padding: 5px 10px; width: auto; font-size: 0.8rem; border-radius: 15px; border: none; font-weight: bold; cursor: pointer;">🤖 自動</button>
+            <h1 style="border: none; padding: 0; margin: 0; font-size: 1rem;">✨ 振り分け</h1>
+            <button onclick="finishAndSave()" style="background: #4cd964; color: white; margin: 0; padding: 5px 8px; width: auto; font-size: 0.7rem; border-radius: 15px; border: none; font-weight: bold; cursor: pointer;">💾 保存して配車表画面へ</button>
+        </div>
+        
+        <div style="background: #fff3cd; border: 1px solid #ffeeba; border-radius: 8px; padding: 6px; margin-bottom: 8px; font-size: 0.75rem; color: #856404; text-align: left;">
+            <div style="margin-bottom: 4px;"><b>【カンタン確実な移動方法】</b></div>
+            <div>① 車に入れる：<b>「名前」をタップ(黄色) → 「車」をタップ</b></div>
+            <div style="margin-top: 4px;">② 車の中で入れ替える：<b>「≡」を掴んで上下に動かす！</b></div>
+            <div style="margin-top: 4px;">③ 別の車に移す：<b>一度「×」を押して上に戻してから、別の車へ！</b></div>
+        </div>
+        
+        <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+            <input type="text" id="newMemberName" class="input-item" style="height: 35px; margin-bottom: 0;" placeholder="未登録の参拝者を追加">
+            <button onclick="addNewMember()" style="background: #6c757d; color: white; margin: 0; padding: 0 15px; border-radius: 8px; font-size: 0.85rem; border: none; white-space: nowrap; height: 35px;">追加</button>
+        </div>
+        <div id="unassignedArea" class="unassigned"></div>
+    </div>
+    <div id="carsArea" class="car-area"></div>
+    <div style="padding: 0 15px 20px;">
+        <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+            <button class="prev-btn" onclick="goStep(3)">← もどる</button>
+            <button class="prev-btn" onclick="saveCurrentState(false); goStep(0)">🏠 保存してホームへ</button>
+        </div>
+        <button class="next-btn" onclick="finishAndSave()" style="background:#4cd964; width:100%;">💾 保存して配車表画面へ</button>
+    </div>
+</div>
+
+<div id="step5" class="step-container">
+    <h1>📊 配車表データ選択</h1>
+    <div class="history-selector-box">
+        <label>📅 表示するデータを選んでください</label>
+        <div id="multiDayChecks" class="history-list-mini"></div>
+    </div>
+    <div id="finalWrap">
+        <div id="finalView"></div>
+    </div>
+    <div style="padding:15px;">
+        <button class="next-btn" onclick="generateImagePreview()" style="background:#5856d6; width:100%; margin-bottom: 15px;">📸 画像を作成</button>
+        <button class="prev-btn" onclick="goStep(0)" style="width:100%; padding: 12px;">🏠 ホームへ戻る</button>
+    </div>
+</div>
+
+<div id="step6" class="step-container">
+    <h1>⚙️ 名簿管理</h1>
+    <div class="card">
+        <h2 style="font-size:0.9rem; border-bottom:1px solid #ddd; margin:0 0 10px; padding-bottom:4px;">👥 参拝者名簿の編集</h2>
+        <div style="display:flex; gap:5px; margin-bottom:8px;">
+            <select id="settingMemGroup" class="input-item" style="flex:1; height:35px; margin:0; font-size:0.8rem;"></select>
+            <select id="settingMemRole" class="input-item" style="flex:1; height:35px; margin:0; font-size:0.8rem;">
+                <option value="会">会</option><option value="M">M</option><option value="P">P</option>
+                <option value="L">L</option><option value="名">名</option>
+            </select>
+        </div>
+        <div style="display:flex; gap:5px; margin-bottom:15px;">
+            <input type="text" id="settingMemName" class="input-item" placeholder="新しい人の名前" style="flex:2; height:35px; margin:0; font-size:0.85rem;">
+            <button onclick="addMasterMember()" style="background:var(--accent-pink); color:white; border-radius:8px; border:none; padding:0 15px; font-weight:bold; height:35px; white-space:nowrap;">追加</button>
+        </div>
+        <p style="font-size:0.75rem; color:#d33; font-weight:bold; margin: 4px 0 8px;">※ 追加や並び替えはすべて自動保存されます！</p>
+        <label>グループごとの名簿（「≡」をドラッグして並び替え）</label>
+        <select id="viewMemGroup" class="input-item" onchange="playSound('click'); renderMasterList()" style="height:35px; font-size:0.85rem; background-color:#f8f9fa;"></select>
+        <div id="masterMemberList" style="max-height:200px; overflow-y:auto; background:#fff; border:1px solid #eee; border-radius:8px;"></div>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:0.9rem; border-bottom:1px solid #ddd; margin:0 0 10px; padding-bottom:4px;">🚗 車（ドライバー）の編集</h2>
+        <div style="display:flex; gap:5px; margin-bottom:8px;">
+            <select id="settingCarGroup" class="input-item" style="flex:1; height:35px; margin:0; font-size:0.8rem;"></select>
+            <input type="text" id="settingCarName" class="input-item" placeholder="新しいドライバー" style="flex:2; height:35px; margin:0; font-size:0.85rem;">
+        </div>
+        <button onclick="addMasterDriver()" style="background:var(--main-blue); color:white; border-radius:8px; border:none; width:100%; font-weight:bold; height:35px; margin-bottom:15px;">追加</button>
+        <label>ドライバー一覧（「≡」をドラッグして並び替え / ▼でグループ変更）</label>
+        <div id="masterDriverList" style="max-height:180px; overflow-y:auto; background:#fff; border:1px solid #eee; border-radius:8px;"></div>
+    </div>
+
+    <div class="card" style="margin-top: 15px;">
+        <h2 style="font-size:0.9rem; border-bottom:1px solid #ddd; margin:0 0 10px; padding-bottom:4px;">💾 データのバックアップ・復元</h2>
+        <p style="font-size:0.75rem; color:#666; margin-bottom:10px;">iPhoneの「ファイル」アプリに現在のデータを保存したり、過去のデータを読み込んだりできます。</p>
+        <div style="display:flex; gap:10px;">
+            <button onclick="exportData()" style="background:#5ac8fa; color:white; border-radius:8px; border:none; padding:10px; flex:1; font-weight:bold; font-size:0.85rem;">⬆️ ファイルに保存</button>
+            <button onclick="playSound('click'); document.getElementById('importFile').click()" style="background:#ff9500; color:white; border-radius:8px; border:none; padding:10px; flex:1; font-weight:bold; font-size:0.85rem;">⬇️ 復元する</button>
+            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importData(event)">
+        </div>
+        
+        <div style="margin-top: 15px; border-top: 1px dashed #ccc; padding-top: 15px;">
+            <p style="font-size:0.75rem; color:var(--danger-red); margin-bottom:10px; font-weight:bold;">⚠️ もしデータがおかしくなった場合は↓</p>
+            <button onclick="resetMasterData()" style="background:white; color:var(--danger-red); border:2px solid var(--danger-red); border-radius:8px; padding:10px; width:100%; font-weight:bold; font-size:0.85rem;">🔄 名簿と車を初期状態に戻す</button>
+        </div>
+    </div>
+
+    <button class="prev-btn" style="width:100%; margin-top:10px; padding:12px;" onclick="goStep(0)">🏠 ホームへ戻る</button>
+</div>
+
+<script>
+// --- プログラム（JavaScript） ---
+
+let audioCtx = null;
+let audioUnlocked = false;
+
+function getAudioCtx() {
+    if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    return audioCtx;
+}
+
+function unlockAudio() {
+    if (audioUnlocked) return;
+    try {
+        const ctx = getAudioCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(0);
+        osc.stop(0.01);
+        audioUnlocked = true;
+    } catch(e) {}
+}
+
+document.addEventListener('touchstart', () => {
+    unlockAudio();
+    if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        try {
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            gain.gain.value = 0; osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.01);
+        } catch(e) {}
+    }
+}, { passive: true });
+
+document.addEventListener('click', unlockAudio, { once: true, passive: true });
+
+function playSound(type) {
+    try {
+        const ctx = getAudioCtx();
+        if (ctx.state === 'suspended') ctx.resume();
+        const t = ctx.currentTime;
+
+        function playTone(freq, waveType, startTime, duration, vol=0.1) {
+            const osc = ctx.createOscillator(); const gain = ctx.createGain();
+            osc.type = waveType; osc.frequency.setValueAtTime(freq, startTime);
+            gain.gain.setValueAtTime(vol, startTime); gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+            osc.connect(gain); gain.connect(ctx.destination); osc.start(startTime); osc.stop(startTime + duration);
+        }
+
+        if (type === 'click') { playTone(1200, 'square', t, 0.04, 0.05); } 
+        else if (type === 'save') {
+            playTone(523.25, 'square', t, 0.15, 0.08); playTone(698.46, 'square', t + 0.15, 0.15, 0.08);
+            playTone(783.99, 'square', t + 0.30, 0.15, 0.08); playTone(1046.50, 'square', t + 0.45, 0.4, 0.08);
+        } 
+        else if (type === 'delete') { playTone(150, 'square', t, 0.1, 0.08); playTone(150, 'square', t + 0.15, 0.15, 0.08); }
+        else if (type === 'trash') { playTone(300, 'square', t, 0.1, 0.05); playTone(200, 'square', t + 0.1, 0.1, 0.05); playTone(100, 'square', t + 0.2, 0.15, 0.05); }
+        else if (type === 'drop') { playTone(800, 'square', t, 0.02, 0.05); playTone(600, 'square', t + 0.02, 0.04, 0.05); } 
+        else if (type === 'magic') {
+            let startTime = t;
+            [440, 554.37, 659.25, 880, 1108.73, 1318.51, 1760].forEach((freq) => {
+                playTone(freq, 'square', startTime, 0.08, 0.06); startTime += 0.05;
+            });
+            playTone(1760, 'sine', startTime, 0.4, 0.05);
+        }
+    } catch(e) {}
+}
+
+
+function getSafeStorage(key, defaultVal) {
+    try { let val = localStorage.getItem(key); return val ? JSON.parse(val) : defaultVal; } catch(e) { return defaultVal; }
+}
+
+const cakeIconSvg = `<svg viewBox="0 0 64 64" width="1.4em" height="1.4em" style="vertical-align: middle; margin-left: 2px;"><ellipse cx="32" cy="56" rx="26" ry="6" fill="#f5f5f5" stroke="#111" stroke-width="2.5"/><path d="M 16 54 L 16 34 Q 32 38 48 34 L 48 54 Z" fill="#ffb7c5" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M 16 34 Q 32 30 48 34" fill="none" stroke="#111" stroke-width="2.5"/><path d="M 14 34 C 14 24 22 24 22 34 C 22 26 30 26 30 34 C 30 26 38 26 38 34 C 38 26 46 26 46 34 C 46 24 50 24 50 34 C 50 42 14 42 14 34 Z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M 32 26 C 26 26 28 14 32 12 C 36 14 38 26 32 26 Z" fill="#ff5252" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><rect x="20" y="12" width="4" height="14" fill="#81d4fa" stroke="#111" stroke-width="2"/><path d="M 22 2 Q 25 6 22 12 Q 19 6 22 2" fill="#ffeb3b" stroke="#111" stroke-width="1.5"/><rect x="40" y="12" width="4" height="14" fill="#81d4fa" stroke="#111" stroke-width="2"/><path d="M 42 2 Q 45 6 42 12 Q 39 6 42 2" fill="#ffeb3b" stroke="#111" stroke-width="1.5"/></svg>`;
+
+const defaultMasterGroups = {
+    "李G": ["L|李 恵子", "名|密山明夫", "P|服部和子", "P|中江春美", "P|李 仙伊", "P|安達万値子", "P|若林久美子", "P|櫻田美穂子", "P|槙野智章", "会|竹村節代", "会|西田カオル"],
+    "市村G": ["L|市村潤子", "P|武内智恵", "P|西田和子", "P|市村俊二", "P|薄木洋子", "P|大西淳子", "P|勝村エミ", "P|平田英美", "P|バールススミタ", "P|バールスニタ", "P|タマンリシュ", "M|川島恵子", "M|山本紘栄", "M|川崎博行", "会|武内公平", "会|本田英清", "会|山田百合子", "会|武内順平", "会|島田政子", "会|大友喜志子", "会|森野きこ", "会|今井れい子", "会|小篠久栄", "会|稲垣由恵"],
+    "松田G": ["L|松田裕加里", "P|小川優美子", "P|勝部郁子", "P|赤坂真弓", "P|堀井かおり", "P|住友正", "M|勝部風伍", "M|宍戸裕子", "M|松下裕一", "会|赤坂慎一郎", "会|小門嵩秀", "会|永井美江", "会|住友博", "会|住友芳美", "会|関俊彦"],
+    "平山G": ["P|綾木恵", "P|林紀代美", "P|綾木妙子", "P|森井輝夫", "P|足立つぐる", "P|妻木そら", "M|綾木愛未", "M|足立香代子", "M|伊藤雅文", "M|冨田美津子", "会|野尻茂", "会|上田賢", "会|勝又英博", "会|荒木千典", "会|田ノ上張穎", "会|前川袈裟次", "会|石川仁士", "会|西山真理", "会|樽本寛"],
+    "他支部": []
+};
+
+const defaultMasterDrivers = [
+    {name: "李車", group: "李G"}, {name: "中江車", group: "李G"}, {name: "安達車", group: "李G"},
+    {name: "市村車", group: "市村G"}, {name: "武内車", group: "市村G"}, {name: "平田車", group: "市村G"}, {name: "勝村車", group: "市村G"},
+    {name: "松田車", group: "松田G"}, {name: "勝部車", group: "松田G"}, {name: "赤坂車", group: "松田G"}, {name: "堀井車", group: "松田G"}, {name: "住友車", group: "松田G"},
+    {name: "林車", group: "平山G"}, {name: "森井車", group: "平山G"}, {name: "前川車", group: "平山G"},
+    {name: "別便", group: ""}
+];
+
+const legacyDrivers = ["李", "中江", "安達", "市村", "武内", "平田", "勝村", "松田", "勝部", "赤坂", "堀井", "住友", "林", "森井", "前川"];
+
+let masterGroups = getSafeStorage('carpool_masterGroups', defaultMasterGroups);
+if (!masterGroups || typeof masterGroups !== 'object') masterGroups = defaultMasterGroups;
+if (!masterGroups["他支部"] || !Array.isArray(masterGroups["他支部"])) masterGroups["他支部"] = []; 
+
+let masterDrivers = getSafeStorage('carpool_masterDrivers', defaultMasterDrivers);
+if (!masterDrivers || !Array.isArray(masterDrivers)) masterDrivers = defaultMasterDrivers;
+
+let mdChanged = false;
+masterDrivers = masterDrivers.filter(d => d != null).map(d => {
+    let obj = typeof d === 'string' ? { name: d, group: "" } : { ...d };
+    if (!obj.name) return null; 
+    
+    if (legacyDrivers.includes(obj.name)) {
+        obj.name += "車"; mdChanged = true;
+    }
+    if (!obj.group) {
+        let baseName = obj.name.replace("車", "");
+        for (let g in masterGroups) {
+            if (Array.isArray(masterGroups[g]) && masterGroups[g].some(m => typeof m === 'string' && m.includes(baseName))) { 
+                obj.group = g; break; 
+            }
+        }
+    }
+    return obj;
+}).filter(d => d !== null);
+
+const betsubin = masterDrivers.find(d => d.name === "別便");
+if (betsubin) betsubin.group = "";
+else masterDrivers.push({ name: "別便", group: "" });
+
+if (mdChanged) { localStorage.setItem('carpool_masterDrivers', JSON.stringify(masterDrivers)); }
+
+try {
+    let hData = getSafeStorage('carpool_history', {});
+    if (hData && typeof hData === 'object') {
+        let historyChanged = false;
+        for (let key in hData) {
+            if (hData[key] && Array.isArray(hData[key].activeCars)) { 
+                hData[key].activeCars.forEach(car => { 
+                    if (car && car.name && legacyDrivers.includes(car.name)) { car.name += "車"; historyChanged = true; }
+                }); 
+            }
+            if (hData[key] && Array.isArray(hData[key].checkedDrivers)) { 
+                hData[key].checkedDrivers = hData[key].checkedDrivers.map(d => {
+                    if (d && legacyDrivers.includes(d)) { historyChanged = true; return d + "車"; }
+                    return d;
+                }); 
+            }
+        }
+        if (historyChanged) localStorage.setItem('carpool_history', JSON.stringify(hData));
+    }
+} catch(e) {}
+
+let masterOrder = []; let driverToGroup = {}; 
+const dayShortNames = ["日", "月", "火", "水", "木", "金", "土"];
+let activeCars = []; let currentUnassigned = []; let movingMember = null;
+let currentDeletingKey = ""; let pendingMasterDelete = null;
+
+function formatName(raw) {
+    if(!raw || !raw.includes('|')) return { role: '', name: raw || '' };
+    const p = raw.split('|'); return { role: p[0], name: p[1] };
+}
+
+function getRoleBadge(role) {
+    if (!role) return ''; let c = 'role-other';
+    if (role === 'L') c = 'role-L'; else if (role === 'P') c = 'role-P'; else if (role === 'M') c = 'role-M';
+    else if (role === '会') c = 'role-kai'; else if (role === '名') c = 'role-mei'; else if (role === '未') c = 'role-mi'; 
+    return `<span class="role-badge ${c}">${role}</span>`;
+}
+
+function getCarBadgeHtml(driverName) {
+    if (driverName === "別便") return "";
+    const g = driverToGroup[driverName];
+    if (g) return `<span class="driver-group-text" style="font-size:0.7rem; color:#666; font-weight:normal; margin-left:4px; background: rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.1); padding: 1px 4px; border-radius: 4px;">(${g})</span>`;
+    return "";
+}
+
+function getGroupColorClass(groupName) {
+    if (groupName === "李G") return "car-group-ri";
+    if (groupName === "市村G") return "car-group-ichimura";
+    if (groupName === "松田G") return "car-group-matsuda";
+    if (groupName === "平山G") return "car-group-hirayama";
+    if (groupName === "他支部") return "car-group-tashibu";
+    return "";
+}
+
+function getCarGroupClass(driverName) {
+    if (driverName === "別便") return ""; return getGroupColorClass(driverToGroup[driverName]);
+}
+
+function formatJapaneseDate(dateStr) {
+    if(!dateStr || dateStr === "未設定") return dateStr;
+    const d = new Date(dateStr); if(isNaN(d.getTime())) return dateStr;
+    const dayStr = dayShortNames[d.getDay()]; let dayHtml = `(${dayStr})`;
+    if (dayStr === '日') dayHtml = `<span style="color: #e53935; font-weight: bold;">(${dayStr})</span>`;
+    else if (dayStr === '土') dayHtml = `<span style="color: #43a047; font-weight: bold;">(${dayStr})</span>`;
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${dayHtml}`;
+}
+
+function getOrderIndex(name) { const idx = masterOrder.indexOf(name); return idx === -1 ? 9999 : idx; }
+
+function buildDynamicData() {
+    masterOrder = []; driverToGroup = {};
+    for (let g in masterGroups) if(Array.isArray(masterGroups[g])) masterGroups[g].forEach(m => masterOrder.push(m));
+    masterDrivers.forEach(dObj => { if (dObj && dObj.name !== "別便") driverToGroup[dObj.name] = dObj.group; });
+    buildDOMGrids();
+}
+
+function saveMasterData() {
+    localStorage.setItem('carpool_masterGroups', JSON.stringify(masterGroups));
+    localStorage.setItem('carpool_masterDrivers', JSON.stringify(masterDrivers));
+    buildDynamicData();
+}
+
+function buildDOMGrids() {
+    const atGrid = document.getElementById('attendeeGrid');
+    if (atGrid) {
+        atGrid.innerHTML = ''; let groupIndex = 0;
+        for (const [g, names] of Object.entries(masterGroups)) {
+            if(!Array.isArray(names)) continue;
+            const groupId = 'group_content_' + groupIndex;
+            const groupColorClass = getGroupColorClass(g);
+            atGrid.innerHTML += `<div class="group-header ${groupColorClass}" onclick="toggleGroup('${groupId}')"><span>${g} <span style="font-size:0.75rem; font-weight:normal;">(${names.length}名)</span></span><span id="icon_${groupId}">▶</span></div>`;
+            let contentHtml = `<div id="${groupId}" class="grid" style="display:none; margin-bottom: 10px; padding: 0 4px;"><div style="grid-column: 1 / -1; display: flex; gap: 4px; margin-bottom: 6px;"><button type="button" onclick="event.stopPropagation(); setGroupChecks('${groupId}', 'all')" style="background:#4cd964; color:white; padding:6px 2px; font-size:0.75rem; border-radius:6px; margin:0; flex:1;">✅ 全選択</button><button type="button" onclick="event.stopPropagation(); setGroupChecks('${groupId}', 'non_member')" style="background:#5ac8fa; color:white; padding:6px 2px; font-size:0.75rem; border-radius:6px; margin:0; flex:1.2;">👤 会員以外全選択</button><button type="button" onclick="event.stopPropagation(); setGroupChecks('${groupId}', 'none')" style="background:#ff9500; color:white; padding:6px 2px; font-size:0.75rem; border-radius:6px; margin:0; flex:1;">🔳 全て外す</button></div>`;
+            names.forEach(n => { 
+                const f = formatName(n); 
+                contentHtml += `<label class="check-item ${groupColorClass}"><div class="check-content"><input type="checkbox" class="m-check" value="${n}"> ${getRoleBadge(f.role)}${f.name}</div></label>`; 
+            });
+            contentHtml += `</div>`; atGrid.innerHTML += contentHtml; groupIndex++;
+        }
+    }
+    const dGrid = document.getElementById('driverGrid');
+    if (dGrid) {
+        dGrid.innerHTML = '';
+        masterDrivers.forEach(dObj => {
+            if(!dObj || !dObj.name) return;
+            const n = dObj.name; const displayName = n;
+            const groupClass = getCarGroupClass(n);
+            dGrid.innerHTML += `<label class="check-item ${groupClass}"><div class="check-content"><input type="checkbox" class="d-check" value="${n}"> ${displayName}${getCarBadgeHtml(n)}</div></label>`;
+        });
+    }
+}
+
+function setGroupChecks(groupId, action) {
+    playSound('click');
+    const container = document.getElementById(groupId);
+    if (container) {
+        container.querySelectorAll('.m-check').forEach(cb => {
+            if (action === 'all') cb.checked = true; else if (action === 'none') cb.checked = false; else if (action === 'non_member') cb.checked = !cb.value.startsWith('会|');
+        });
+    }
+}
+
+function toggleGroup(groupId) {
+    playSound('click');
+    const content = document.getElementById(groupId); const icon = document.getElementById('icon_' + groupId);
+    if (content.style.display === 'none') { content.style.display = 'grid'; icon.innerText = '▼'; } else { content.style.display = 'none'; icon.innerText = '▶'; }
+}
+
+function goStep(num) {
+    playSound('click');
+    document.querySelectorAll('.step-container').forEach(el => el.classList.remove('active'));
+    document.getElementById('step' + num).classList.add('active'); window.scrollTo(0, 0);
+    if(num === 5) renderMultiDayList();
+}
+
+function renderMasterSettings() {
+    const groupSelects = [document.getElementById('settingMemGroup'), document.getElementById('viewMemGroup'), document.getElementById('settingCarGroup')];
+    const groupNames = Object.keys(masterGroups);
+    groupSelects.forEach(sel => {
+        if(!sel) return; const currentVal = sel.value;
+        let optionsHtml = groupNames.map(g => `<option value="${g}">${g}</option>`).join('');
+        if (sel.id === 'settingCarGroup') optionsHtml = `<option value="">(未設定)</option>` + optionsHtml;
+        sel.innerHTML = optionsHtml;
+        if (groupNames.includes(currentVal) || (currentVal === "" && sel.id === 'settingCarGroup')) sel.value = currentVal;
+    });
+    renderMasterList();
+}
+
+function updateDriverGroup(driverName, newGroup) {
+    playSound('click');
+    const driver = masterDrivers.find(d => d && d.name === driverName);
+    if (driver) { driver.group = newGroup; saveMasterData(); renderMasterSettings(); }
+}
+
+function renderMasterList() {
+    const viewGroup = document.getElementById('viewMemGroup').value; 
+    const mList = document.getElementById('masterMemberList');
+    if (mList && masterGroups[viewGroup]) {
+        const groupColorClass = getGroupColorClass(viewGroup);
+        mList.innerHTML = masterGroups[viewGroup].map(m => {
+            const f = formatName(m);
+            return `<div class="master-list-item ${groupColorClass}" data-raw="${m}">
+                <div style="display:flex; align-items:center;">
+                    <span class="drag-handle">≡</span>
+                    <span>${getRoleBadge(f.role)} <span style="letter-spacing:-0.5px; white-space:nowrap;">${f.name}</span></span>
+                </div>
+                <span class="remove-x" onclick="confirmDeleteMaster('member', '${viewGroup}', '${m}')">×</span>
+            </div>`;
+        }).join('') || '<div style="padding:10px; text-align:center; color:#999; font-size:0.8rem;">登録なし</div>';
+    }
+
+    const dList = document.getElementById('masterDriverList');
+    if (dList) {
+        dList.innerHTML = masterDrivers.map(dObj => {
+            if(!dObj || !dObj.name) return '';
+            const d = dObj.name; const disp = d; 
+            const delBtn = d === "別便" ? "" : `<span class="remove-x" onclick="confirmDeleteMaster('driver', null, '${d}')">×</span>`;
+            const groupClass = getCarGroupClass(d); const groupOptions = Object.keys(masterGroups).map(g => `<option value="${g}" ${g === dObj.group ? 'selected' : ''}>${g}</option>`).join('');
+            const selectHtml = d === "別便" ? "" : `<select onchange="updateDriverGroup('${d}', this.value)" style="margin-left:auto; margin-right: 10px; font-size:0.75rem; padding:2px 4px; border-radius:4px; border:1px solid #ccc; background:#fff;"><option value="">(未設定)</option>${groupOptions}</select>`;
+            return `<div class="master-list-item ${groupClass}" data-raw="${d}">
+                <div style="display:flex; align-items:center; flex:1;">
+                    <span class="drag-handle">≡</span>
+                    <span>🚗 ${disp}</span>
+                </div>
+                ${selectHtml}${delBtn}
+            </div>`;
+        }).join('');
+    }
+
+    if (window.masterMemSortable) window.masterMemSortable.destroy();
+    if (mList) {
+        window.masterMemSortable = new Sortable(mList, {
+            handle: '.drag-handle', animation: 150, delay: 100, delayOnTouchOnly: true,
+            onEnd: function (evt) {
+                playSound('drop');
+                const arr = masterGroups[viewGroup]; const item = arr.splice(evt.oldIndex, 1)[0];
+                arr.splice(evt.newIndex, 0, item); saveMasterData(); 
+            }
+        });
+    }
+
+    if (window.masterDrvSortable) window.masterDrvSortable.destroy();
+    if (dList) {
+        window.masterDrvSortable = new Sortable(dList, {
+            handle: '.drag-handle', animation: 150, delay: 100, delayOnTouchOnly: true,
+            onEnd: function (evt) {
+                playSound('drop');
+                const item = masterDrivers.splice(evt.oldIndex, 1)[0];
+                masterDrivers.splice(evt.newIndex, 0, item); saveMasterData();
+            }
+        });
+    }
+}
+
+function addMasterMember() {
+    const g = document.getElementById('settingMemGroup').value; const r = document.getElementById('settingMemRole').value; const input = document.getElementById('settingMemName'); const name = input.value.trim();
+    if (!name) { playSound('delete'); setTimeout(() => alert("名前を入力してください。"), 50); return; }
+    const formatted = `${r}|${name}`;
+    if (masterGroups[g].includes(formatted)) { playSound('delete'); setTimeout(() => alert("すでに同じ名前が登録されています。"), 50); return; }
+    masterGroups[g].push(formatted); 
+    saveMasterData(); playSound('save'); input.value = ''; document.getElementById('viewMemGroup').value = g; renderMasterSettings();
+}
+
+function addMasterDriver() {
+    const inputName = document.getElementById('settingCarName'); const inputGroup = document.getElementById('settingCarGroup'); const name = inputName.value.trim(); const group = inputGroup.value;
+    if (!name) { playSound('delete'); setTimeout(() => alert("名前を入力してください。"), 50); return; }
+    const existingDriver = masterDrivers.find(dObj => dObj && dObj.name === name);
+    if (existingDriver) { 
+        existingDriver.group = group; playSound('save'); setTimeout(() => alert(`「${name}」のグループ情報を更新しました！`), 50); 
+    } else { 
+        const newDriverObj = {name: name, group: group}; 
+        const idx = masterDrivers.findIndex(dObj => dObj && dObj.name === "別便"); 
+        if (idx > -1) masterDrivers.splice(idx, 0, newDriverObj); else masterDrivers.push(newDriverObj); 
+        playSound('save');
+    }
+    saveMasterData(); inputName.value = ''; renderMasterSettings();
+}
+
+function confirmDeleteMaster(type, group, name) {
+    playSound('click'); pendingMasterDelete = { type, group, name };
+    const fName = type === 'member' ? formatName(name).name : name; 
+    document.getElementById('masterDeleteMsg').innerText = `「${fName}」を名簿から削除しますか？\n（過去の配車表には影響しません）`;
+    document.getElementById('masterDeleteModal').style.display = 'flex';
+}
+
+function addNewMember() {
+    const input = document.getElementById('newMemberName'); const name = input.value.trim(); if (!name) return;
+    const formattedName = `未|${name}`; const allMembers = [...activeCars.reduce((acc, c) => acc.concat(c.members), []), ...currentUnassigned];
+    if (allMembers.includes(formattedName)) { playSound('delete'); setTimeout(() => alert("すでに追加されています。"), 50); return; }
+    playSound('save'); currentUnassigned.push(formattedName); input.value = ''; renderAssignment();
+}
+
+function deleteUnregisteredMember(n) { 
+    playSound('click');
+    setTimeout(() => {
+        const f = formatName(n);
+        if (!confirm(`追加した「${f.name}」を完全に消去してもよろしいですか？`)) return; 
+        currentUnassigned = currentUnassigned.filter(m => m !== n); 
+        if (movingMember === n) movingMember = null; 
+        playSound('trash'); renderAssignment(); 
+    }, 50);
+}
+
+function prepareAssignment() {
+    playSound('click');
+    const selectedMembers = Array.from(document.querySelectorAll('.m-check:checked')).map(el => el.value);
+    const selectedDrivers = Array.from(document.querySelectorAll('.d-check:checked')).map(el => el.value);
+    const allCurrentMembers = [...activeCars.reduce((acc, c) => acc.concat(c.members), []), ...currentUnassigned];
+    const customMembers = allCurrentMembers.filter(m => !masterOrder.includes(m));
+    const allMembersToUse = [...selectedMembers, ...customMembers];
+
+    let newCars = [];
+    masterDrivers.forEach(dObj => {
+        if(!dObj || !dObj.name) return;
+        const dk = dObj.name;
+        if (selectedDrivers.includes(dk)) {
+            let existing = activeCars.find(c => c.name === dk);
+            if (existing) { existing.members = existing.members.filter(m => allMembersToUse.includes(m)); newCars.push(existing); } 
+            else { newCars.push({ name: dk, members: [] }); }
+        }
+    });
+    activeCars = newCars; currentUnassigned = allMembersToUse.filter(m => !activeCars.some(c => c.members.includes(m)));
+    renderAssignment(); goStep(4);
+}
+
+function autoAssign() {
+    if (activeCars.length === 0) { playSound('delete'); setTimeout(() => alert("配車（車）が一つも選ばれていません！"), 50); return; }
+    const fixedAutoAssignMap = { 
+        "李恵子": "李車", "密山明夫": "李車", "李仙伊": "李車", "槙野智章": "李車", 
+        "中江春美": "中江車", "安達万値子": "安達車", "若林久美子": "安達車", 
+        "市村潤子": "市村車", "市村俊二": "市村車", "武内智恵": "武内車", "武内公平": "武内車", "武内順平": "武内車", 
+        "平田英美": "平田車", "バールススミタ": "平田車", "バールスニタ": "平田車", "タマンリシュ": "平田車", 
+        "勝村エミ": "勝村車", "松田裕加里": "松田車", "関俊彦": "松田車", 
+        "勝部郁子": "勝部車", "小川優美子": "勝部車", "勝部風伍": "勝部車", 
+        "赤坂真弓": "赤坂車", "赤坂慎一郎": "赤坂車", "堀井かおり": "堀井車", "住友正": "住友車", 
+        "林紀代美": "林車", "伊藤雅文": "林車", "田ノ上張穎": "林車", "足立香代子": "林車", 
+        "森井輝夫": "森井車", "足立つぐる": "森井車", "前川袈裟次": "前川車" 
+    };
+    let remaining = []; let assignedCount = 0;
+
+    currentUnassigned.forEach(m => {
+        const f = formatName(m); const cleanName = f.name.replace(/\s+/g, ''); const targetCarName = fixedAutoAssignMap[cleanName];
+        if (targetCarName) { let targetCar = activeCars.find(c => c.name === targetCarName); if (targetCar) { targetCar.members.push(m); assignedCount++; } else remaining.push(m); } 
+        else remaining.push(m);
+    });
+    currentUnassigned = remaining; renderAssignment();
+    
+    if (assignedCount > 0) { playSound('save'); setTimeout(() => alert(`画像で指定された定型パターンをもとに ${assignedCount}名 を自動振り分けしました！\n（それ以外の参拝者は「振り分け待ち」に残っています）`), 50);
+    } else { playSound('delete'); setTimeout(() => alert("自動振り分けの対象となる参拝者がいないか、対象の車が選ばれていません。"), 50); }
+}
+
+function renderAssignment() {
+    currentUnassigned.sort((a, b) => getOrderIndex(a) - getOrderIndex(b));
+    const ua = document.getElementById('unassignedArea'); ua.innerHTML = '';
+    currentUnassigned.forEach(n => {
+        const span = document.createElement('div'); const f = formatName(n); span.className = 'selectable-member' + (movingMember === n ? ' selected-for-move' : '');
+        if (f.role === '未') span.innerHTML = `${getRoleBadge(f.role)}${f.name} <span class="remove-x" style="margin-left:5px; font-size:1.1rem; line-height:1;" onclick="event.stopPropagation(); deleteUnregisteredMember('${n}')">×</span>`;
+        else span.innerHTML = getRoleBadge(f.role) + f.name;
+        span.onclick = () => { playSound('click'); movingMember = n; renderAssignment(); }; ua.appendChild(span);
+    });
+
+    const ca = document.getElementById('carsArea'); ca.innerHTML = '';
+    activeCars.forEach((car, idx) => {
+        const div = document.createElement('div'); const groupClass = getCarGroupClass(car.name); div.className = `car-card ${groupClass}`;
+        div.onclick = () => { if (!movingMember) return; playSound('drop'); car.members.push(movingMember); currentUnassigned = currentUnassigned.filter(m => m !== movingMember); movingMember = null; renderAssignment(); };
+        const carDisplayName = car.name; 
+        let headerHtml = `<div class="car-name"><span>${carDisplayName}${getCarBadgeHtml(car.name)}</span><span>${car.members.length}名</span></div>`;
+        
+        let listHtml = `<div class="car-member-list" data-car-index="${idx}" style="min-height: 40px; padding: 6px;">` + 
+            car.members.map(m => {
+                const f = formatName(m); 
+                return `<div class="car-member" data-member="${m}">
+                    <div style="display:flex; align-items:center;">
+                        <span class="drag-handle">≡</span>
+                        ${getRoleBadge(f.role)}<span style="white-space:nowrap; letter-spacing:-0.5px;">${f.name}</span>
+                    </div>
+                    <span class="remove-x" onclick="event.stopPropagation(); removeMember('${m}', ${idx})">×</span>
+                </div>`;
+            }).join('') + `</div>`;
+        div.innerHTML = headerHtml + listHtml; ca.appendChild(div);
+    });
+
+    document.querySelectorAll('.car-member-list').forEach(el => {
+        new Sortable(el, { handle: '.drag-handle', animation: 150, delay: 100, delayOnTouchOnly: true, 
+            onEnd: function (evt) { playSound('drop'); const cidx = evt.from.dataset.carIndex; const arr = activeCars[cidx].members; const movedItem = arr.splice(evt.oldIndex, 1)[0]; arr.splice(evt.newIndex, 0, movedItem); saveCurrentState(false); }
+        });
+    });
+}
+
+function removeMember(n, cidx) { playSound('trash'); activeCars[cidx].members = activeCars[cidx].members.filter(m => m !== n); currentUnassigned.push(n); renderAssignment(); }
+
+function saveCurrentState(showAlert = true) {
+    const date = document.getElementById('eventDate').value; if (!date) { if(showAlert) { playSound('delete'); setTimeout(() => alert("日付を設定してください。"), 50); } return; }
+    const event = document.getElementById('eventName').value; if (!event) { if(showAlert) { playSound('delete'); setTimeout(() => alert("祭典名を設定してください。"), 50); } return; }
+    const key = `${date}_${event}`; let history = {};
+    try { history = getSafeStorage('carpool_history', {}); } catch(e) {}
+    
+    const selectedMembers = Array.from(document.querySelectorAll('.m-check:checked')).map(el => el.value);
+    const selectedDrivers = Array.from(document.querySelectorAll('.d-check:checked')).map(el => { return legacyDrivers.includes(el.value) ? el.value + "車" : el.value; });
+    const cleanActiveCars = activeCars.map(c => { if(legacyDrivers.includes(c.name)) c.name += "車"; return c; });
+    const existingData = history[key] || {};
+    
+    history[key] = { date: date, event: event, memo: existingData.memo || "", activeCars: cleanActiveCars, currentUnassigned: currentUnassigned, memberRoles: existingData.memberRoles || {}, checkedMembers: selectedMembers, checkedDrivers: selectedDrivers };
+    localStorage.setItem('carpool_history', JSON.stringify(history)); 
+    if(showAlert) { playSound('save'); setTimeout(() => alert("入力中のデータを保存しました！"), 50); }
+    updateHistoryList();
+}
+
+function finishAndSave() { 
+    if (!document.getElementById('eventName').value) { playSound('delete'); setTimeout(() => alert("祭典名が設定されていません。「設定」画面で祭典名を選んでください。"), 50); return; } 
+    saveCurrentState(false); goStep(5); 
+}
+
+function getSortedHistoryKeys() {
+    let h = getSafeStorage('carpool_history', {}); return Object.keys(h).sort((a, b) => { const dateA = a.split('_')[0] || "0000-00-00"; const dateB = b.split('_')[0] || "0000-00-00"; return dateA.localeCompare(dateB); });
+}
+
+function renderMultiDayList() {
+    let h = getSafeStorage('carpool_history', {}); const sortedKeys = getSortedHistoryKeys(); const container = document.getElementById('multiDayChecks');
+    const curKey = `${document.getElementById('eventDate').value || "未設定"}_${document.getElementById('eventName').value}`;
+    container.innerHTML = sortedKeys.map(k => { const formattedDate = formatJapaneseDate(h[k].date); return `<div class="check-item"><div class="check-content" onclick="playSound('click'); document.getElementById('chk_${k}').click()" style="width: 100%;"><input type="checkbox" class="day-select-check" id="chk_${k}" value="${k}" ${k === curKey ? 'checked' : ''} onchange="updateFinalView()"> <span style="margin-left:8px; font-weight:bold; font-size:0.85rem;">${formattedDate} ${h[k].event}</span></div></div>`}).join('');
+    updateFinalView();
+}
+
+function saveTotalMemo(val) { localStorage.setItem('carpool_total_memo', val); }
+
+function toggleHighlight(key, rawMemberName, id, type, isChecked) {
+    playSound('click'); let h = getSafeStorage('carpool_history', {});
+    if (h[key]) { if (!h[key].memberRoles) h[key].memberRoles = {}; if (!h[key].memberRoles[rawMemberName]) h[key].memberRoles[rawMemberName] = { kakari: false, sara: false, tan: false }; h[key].memberRoles[rawMemberName][type] = isChecked; localStorage.setItem('carpool_history', JSON.stringify(h)); }
+    const nameSpan = document.getElementById('name_' + id); const cakeSpan = document.getElementById('cake_' + id); const saraSpan = document.getElementById('sara_' + id);
+    let currentKakari = false; let currentSara = false; let currentTan = false;
+    if (h[key] && h[key].memberRoles && h[key].memberRoles[rawMemberName]) { currentKakari = h[key].memberRoles[rawMemberName].kakari || false; currentSara = h[key].memberRoles[rawMemberName].sara || false; currentTan = h[key].memberRoles[rawMemberName].tan || false; }
+    if (nameSpan) { if (currentKakari) { nameSpan.classList.add('hl-kakari'); } else { nameSpan.classList.remove('hl-kakari'); } }
+    if (cakeSpan) cakeSpan.innerHTML = currentTan ? cakeIconSvg : ""; if (saraSpan) saraSpan.innerHTML = currentSara ? '<span class="text-icon-sara"></span>' : "";
+}
+
+function updateFinalView() {
+    let h = getSafeStorage('carpool_history', {}); const selectedKeys = Array.from(document.querySelectorAll('.day-select-check:checked')).map(el => el.value);
+    const view = document.getElementById('finalView'); view.innerHTML = '';
+    if(selectedKeys.length === 0) { view.innerHTML = '<p style="text-align:center; padding:20px; color:#999; width:100%;">データを選択してください</p>'; return; }
+
+    selectedKeys.sort((a, b) => a.split('_')[0].localeCompare(b.split('_')[0]));
+    const events = [...new Set(selectedKeys.map(k => h[k] ? h[k].event : ''))].filter(e => e); const headerTitle = events.length === 1 ? `${events[0]} 配車表` : "配車表"; const totalMemo = localStorage.getItem('carpool_total_memo') || '';
+
+    let headerHtml = `<div style="width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-bottom: 15px; gap: 10px;"><div style="width: 100%;"><textarea id="totalMemoTextArea" class="memo-textarea" placeholder="備考欄" oninput="saveTotalMemo(this.value)">${totalMemo}</textarea><div id="totalMemoDisplay" class="memo-text-display">${totalMemo}</div></div><div style="text-align: center; padding-top: 5px;"><h2 style="margin: 0; font-size: 1.5rem; color: #000; border-bottom: 2px dashed #7fbfff; padding: 0 15px 5px; white-space: nowrap;">${headerTitle}</h2></div><div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: #000; align-items: flex-end;"><span>係り → <span class="hl-kakari" style="display: inline-block; width: 3em; height: 1em; vertical-align: middle;"></span></span><span>お皿洗い → <span class="text-icon-sara" style="margin-left: 0;"></span></span><span>お誕生日 → ${cakeIconSvg}</span></div></div>`;
+
+    let grandTotalAll = 0; let daysHtml = '<div class="days-row">'; let memberAttendanceCountYamashina = {}; let memberAttendanceCountTashibu = {}; 
+    const tashibuNames = new Set((masterGroups["他支部"] || []).map(m => formatName(m).name));
+
+    selectedKeys.forEach(key => {
+        const data = h[key]; if(!data) return;
+        const formattedTitleDate = formatJapaneseDate(data.date); let dailyTotal = 0; const columnsStyle = data.activeCars.length >= 10 ? "repeat(4, 1fr)" : "repeat(3, 1fr)";
+        daysHtml += `<div class="day-container"><div class="result-title">${data.event} ${formattedTitleDate}</div><div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
+            
+        data.activeCars.forEach(car => {
+            let carDisplayName = legacyDrivers.includes(car.name) ? car.name + "車" : car.name; 
+            dailyTotal += car.members.length; grandTotalAll += car.members.length;
+            let printBadge = ""; if (carDisplayName !== "別便" && driverToGroup[carDisplayName]) printBadge = `<span class="driver-group-text" style="font-size:0.7rem; color:#666; font-weight:normal; margin-left:4px; background: rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.1); padding: 1px 4px; border-radius: 4px;">(${driverToGroup[carDisplayName]})</span>`;
+
+            const groupClass = getCarGroupClass(carDisplayName);
+
+            daysHtml += `<div class="result-car ${groupClass}"><div class="result-car-header"><span class="result-car-name">${carDisplayName}${printBadge}</span><span class="result-car-count">${car.members.length}名</span></div><div class="result-member-list" style="padding: 4px 6px; background-color: #fff;">`;
+                
+            car.members.forEach((m, mIdx) => {
+                const f = formatName(m); const uniqueId = `mem_${key.replace(/[^a-zA-Z0-9]/g, '_')}_${carDisplayName}_${mIdx}`;
+                if (!tashibuNames.has(f.name)) { memberAttendanceCountYamashina[m] = (memberAttendanceCountYamashina[m] || 0) + 1; } else { memberAttendanceCountTashibu[m] = (memberAttendanceCountTashibu[m] || 0) + 1; }
+                let isKakari = false; let isSara = false; let isTan = false;
+                if (data.memberRoles && data.memberRoles[m]) { isKakari = data.memberRoles[m].kakari || false; isSara = data.memberRoles[m].sara || false; isTan = data.memberRoles[m].tan || false; }
+                let hlClass = isKakari ? "hl-kakari" : ""; let cakeHtml = isTan ? cakeIconSvg : ""; let saraHtml = isSara ? '<span class="text-icon-sara"></span>' : "";
+                daysHtml += `<div class="member-row"><div style="display: flex; align-items: center; line-height: 1; flex-grow: 1; justify-content: space-between; margin-right: 8px;"><div style="display: flex; align-items: center;"><span id="name_${uniqueId}" class="member-name-text ${hlClass}">${f.name}</span><span id="cake_${uniqueId}" style="display: flex; align-items: center;">${cakeHtml}</span></div><span id="sara_${uniqueId}">${saraHtml}</span></div><span class="member-checks"><label><input type="checkbox" ${isKakari ? 'checked' : ''} onchange="toggleHighlight('${key}', '${m}', '${uniqueId}', 'kakari', this.checked)">係</label><label><input type="checkbox" ${isSara ? 'checked' : ''} onchange="toggleHighlight('${key}', '${m}', '${uniqueId}', 'sara', this.checked)">皿</label><label><input type="checkbox" ${isTan ? 'checked' : ''} onchange="toggleHighlight('${key}', '${m}', '${uniqueId}', 'tan', this.checked)">誕</label></span></div>`;
+            });
+            daysHtml += `</div></div>`;
+        });
+        daysHtml += `</div><div class="result-total">合計: ${dailyTotal}名</div>`;
+        if(data.memo) daysHtml += `<div class="result-memo">${data.memo.replace(/\n/g, '<br>')}</div>`; daysHtml += `</div>`;
+    });
+    daysHtml += '</div>';
+    
+    let uniqueTotalYamashina = Object.keys(memberAttendanceCountYamashina).length; let uniqueTotalTashibu = Object.keys(memberAttendanceCountTashibu).length; 
+    let multiDayMembers = []; for (let m in memberAttendanceCountYamashina) { if (memberAttendanceCountYamashina[m] > 1) multiDayMembers.push(formatName(m).name); }
+    let multiDayText = ""; 
+    if (multiDayMembers.length > 0) { multiDayText = `<span style="border-left: 1px solid #ccc; padding-left: 10px; margin-left: 5px;"><span style="color:var(--main-blue);">複数日参加（${multiDayMembers.length}名）:</span> <span style="color: #444;">${multiDayMembers.join('、')}</span></span>`; }
+    let textTotal = "";
+    if (selectedKeys.length > 1) { textTotal = `全日程合計: ${grandTotalAll}名 　/　 山科支部参拝者合計(重複なし): ${uniqueTotalYamashina}名`; } else { textTotal = `合計: ${grandTotalAll}名 　/　 山科支部参拝者合計: ${uniqueTotalYamashina}名`; }
+    if (uniqueTotalTashibu > 0) { textTotal += ` 　/　 他支部: ${uniqueTotalTashibu}名`; }
+    daysHtml += `<div class="grand-total"><span style="word-break: break-word; line-height: 1.4;">${textTotal}</span>${multiDayText}</div>`;
+    view.innerHTML = headerHtml + daysHtml;
+}
+
+function loadData() {
+    playSound('save'); let h = getSafeStorage('carpool_history', {}); const key = document.getElementById('historySelect').value; const data = h[key]; if(!data) return;
+    document.getElementById('eventDate').value = data.date; document.getElementById('eventName').value = data.event;
+    activeCars = data.activeCars || []; currentUnassigned = data.currentUnassigned || []; buildDOMGrids(); 
+    const checkedMems = data.checkedMembers || [...activeCars.reduce((acc, c) => acc.concat(c.members), []), ...currentUnassigned];
+    const checkedDrvs = data.checkedDrivers || activeCars.map(c => c.name);
+    document.querySelectorAll('.m-check').forEach(el => el.checked = checkedMems.includes(el.value)); document.querySelectorAll('.d-check').forEach(el => el.checked = checkedDrvs.includes(el.value));
+    renderAssignment(); setTimeout(() => alert("データを読み込みました。続きから編集できます。"), 50);
+}
+
+function updateHistoryList() {
+    let h = getSafeStorage('carpool_history', {}); const sortedKeys = getSortedHistoryKeys(); const sel = document.getElementById('historySelect');
+    if(sel) { sel.innerHTML = sortedKeys.map(k => `<option value="${k}">${k.replace('_',' ')}</option>`).join(''); document.getElementById('historyArea').style.display = sortedKeys.length ? 'block' : 'none'; }
+}
+
+function openDeleteModal(selectId) { const key = document.getElementById(selectId).value; openDeleteModalDirect(key); }
+function openDeleteModalDirect(key) { playSound('click'); if(!key) return; currentDeletingKey = key; document.getElementById('deleteMsg').innerText = "「" + key.replace('_', ' ') + "」を消しますか？"; document.getElementById('deleteConfirmModal').style.display = 'flex'; }
+function closeModal(id) { playSound('click'); document.getElementById(id).style.display = 'none'; }
+
+function generateImagePreview() {
+    if (typeof html2canvas === 'undefined') { playSound('delete'); setTimeout(() => alert("エラー: 画像作成ライブラリが読み込まれていません。ページを再読み込みしてください。"), 50); return; }
+    const target = document.getElementById('finalView'); const wrap = document.getElementById('finalWrap');
+    if (!target || !target.querySelector('.days-row')) { playSound('delete'); setTimeout(() => alert("表示する配車データが選択されていないか、空です。"), 50); return; }
+
+    playSound('click'); document.getElementById('loadingModal').style.display = 'flex'; target.classList.add('export-mode'); document.querySelectorAll('.member-checks').forEach(el => el.style.display = 'none');
+    
+    const memoTextArea = document.getElementById('totalMemoTextArea'); const memoTextDisplay = document.getElementById('totalMemoDisplay');
+    if (memoTextArea && memoTextDisplay) { 
+        if (!memoTextArea.value.trim()) { memoTextDisplay.style.display = 'none'; } else { memoTextDisplay.innerText = memoTextArea.value; memoTextDisplay.style.display = 'block'; } 
+        memoTextArea.style.display = 'none'; 
+    }
+    
+    const originalScrollLeft = wrap.scrollLeft; const originalScrollTop = wrap.scrollTop; wrap.scrollLeft = 0; wrap.scrollTop = 0; window.scrollTo(0, 0); const originalWrapOverflowX = wrap.style.overflowX; wrap.style.overflowX = 'visible';
+
+    setTimeout(() => {
+        html2canvas(target, { backgroundColor: "#ffffff", scale: 2, useCORS: true, allowTaint: true, logging: false, x: 0, y: 0, scrollX: 0, scrollY: 0 }).then(canvas => {
+            wrap.style.overflowX = originalWrapOverflowX; wrap.scrollLeft = originalScrollLeft; wrap.scrollTop = originalScrollTop; document.querySelectorAll('.member-checks').forEach(el => el.style.display = 'flex'); target.classList.remove('export-mode');
+            if (memoTextArea && memoTextDisplay) { memoTextArea.style.display = 'block'; memoTextDisplay.style.display = 'none'; }
+            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
+        }).catch(error => {
+            console.error("html2canvas error:", error); wrap.style.overflowX = originalWrapOverflowX; wrap.scrollLeft = originalScrollLeft; wrap.scrollTop = originalScrollTop; document.querySelectorAll('.member-checks').forEach(el => el.style.display = 'flex'); target.classList.remove('export-mode');
+            if (memoTextArea && memoTextDisplay) { memoTextArea.style.display = 'block'; memoTextDisplay.style.display = 'none'; }
+            document.getElementById('loadingModal').style.display = 'none'; playSound('delete'); setTimeout(() => alert("画像の作成に失敗しました。原因: " + error.message), 50);
+        });
+    }, 100);
+}
+
+function exportData() {
+    playSound('save'); const data = { history: localStorage.getItem('carpool_history'), groups: localStorage.getItem('carpool_masterGroups'), drivers: localStorage.getItem('carpool_masterDrivers'), memo: localStorage.getItem('carpool_total_memo') };
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const url = URL.createObjectURL(blob);
+    const now = new Date(); const dateStr = `${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}`;
+    const a = document.createElement('a'); a.href = url; a.download = `haisha_backup_${dateStr}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+function importData(event) {
+    const file = event.target.files[0]; if (!file) return; playSound('click');
+    setTimeout(() => {
+        if (!confirm('現在のデータは上書きされます。読み込んでもよろしいですか？')) { event.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                if (data.history) localStorage.setItem('carpool_history', data.history); if (data.groups) localStorage.setItem('carpool_masterGroups', data.groups); if (data.drivers) localStorage.setItem('carpool_masterDrivers', data.drivers); if (data.memo) localStorage.setItem('carpool_total_memo', data.memo);
+                playSound('save'); setTimeout(() => { alert('データの復元が完了しました！アプリを再読み込みします。'); location.reload(); }, 100);
+            } catch (err) { playSound('delete'); setTimeout(() => alert('ファイルの読み込みに失敗しました。正しいバックアップファイルを選んでください。'), 50); }
+            event.target.value = ''; 
+        }; reader.readAsText(file);
+    }, 50);
+}
+
+function resetMasterData() {
+    playSound('click');
+    setTimeout(() => {
+        if (confirm('⚠️ 名簿と車のリストを最初の状態（デフォルト）に戻しますか？\n※これまで手動で追加した人や車は消えますが、過去の配車表データは残ります。')) {
+            localStorage.removeItem('carpool_masterGroups'); localStorage.removeItem('carpool_masterDrivers');
+            playSound('save'); alert('初期状態に戻しました！アプリを再読み込みします。'); location.reload();
+        }
+    }, 50);
+}
+
+// === メインの処理を安全に起動 ===
+window.addEventListener('DOMContentLoaded', () => {
+    buildDynamicData();
+    const realDeleteBtn = document.getElementById('realDeleteBtn');
+    if (realDeleteBtn) {
+        realDeleteBtn.onclick = function() {
+            playSound('trash'); if(!currentDeletingKey) return; let h = getSafeStorage('carpool_history', {}); delete h[currentDeletingKey]; localStorage.setItem('carpool_history', JSON.stringify(h)); currentDeletingKey = ""; closeModal('deleteConfirmModal'); updateHistoryList();
+            if(document.getElementById('step5').classList.contains('active')) renderMultiDayList();
+        };
+    }
+    const realMasterDeleteBtn = document.getElementById('realMasterDeleteBtn');
+    if (realMasterDeleteBtn) {
+        realMasterDeleteBtn.onclick = function() {
+            playSound('trash'); if(!pendingMasterDelete) return;
+            if (pendingMasterDelete.type === 'member') { const g = pendingMasterDelete.group; masterGroups[g] = masterGroups[g].filter(m => m !== pendingMasterDelete.name); } 
+            else if (pendingMasterDelete.type === 'driver') { masterDrivers = masterDrivers.filter(dObj => dObj && dObj.name !== pendingMasterDelete.name); }
+            saveMasterData(); renderMasterSettings(); closeModal('masterDeleteModal'); pendingMasterDelete = null;
+        };
+    }
+    updateHistoryList();
+});
+</script>
+</body>
+</html>
